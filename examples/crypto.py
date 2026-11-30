@@ -1,3 +1,5 @@
+import hashlib
+
 from rubix.client import RubixClient
 from rubix.signer import Signer
 from rubix.crypto.secp256k1 import Secp256k1Keypair, secp256k1_verify
@@ -15,7 +17,10 @@ def sign_and_verify_arbitrary_data(data: bytes):
     print("Public Key (hex): ", signer.get_keypair().public_key)
     keypair = signer.get_keypair()
 
-    signature_bytes = keypair.sign(data)
+    # Arbitrary data is signed as the hex encoding of its SHA-256 digest (64 bytes)
+    message = hashlib.sha256(data).hexdigest().encode()
 
-    is_valid = secp256k1_verify(bytes.fromhex(keypair.public_key), data, signature_bytes)
+    signature_bytes = keypair.sign(message)
+
+    is_valid = secp256k1_verify(bytes.fromhex(keypair.public_key), message, signature_bytes)
     print("Is the signature valid?: ", is_valid)

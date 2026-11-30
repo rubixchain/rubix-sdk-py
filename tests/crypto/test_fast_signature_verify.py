@@ -1,8 +1,12 @@
 import hashlib
 
+import pytest
+
 from rubix.did import fast_signature_verify
 from rubix.signer import Signer
 from rubix.client import RubixClient
+
+pytestmark = pytest.mark.live
 
 def test_online_verify_valid_signature_positive():
     """Test verifying a valid signature using an online verification service."""

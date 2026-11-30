@@ -7,7 +7,7 @@ Live tests run against a real Rubix node and need:
   account created once in the test config directory
 - RUBIX_NODE_URL: optional, defaults to the dev node
 
-Run them with: pytest tests/live
+Run every live test, including the ones in tests/crypto, with: pytest -m live
 """
 import json
 import os
@@ -30,10 +30,6 @@ CONFIG_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 requires_funded_account = pytest.mark.skipif(
     FUNDED_MNEMONIC == "", reason="RUBIX_TEST_MNEMONIC is not set"
 )
-
-
-def pytest_configure(config):
-    config.addinivalue_line("markers", "live: tests that run against a live Rubix node")
 
 
 def nonce() -> str:
