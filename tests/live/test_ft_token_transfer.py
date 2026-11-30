@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from rubix.querier import Querier
@@ -6,26 +8,45 @@ from .conftest import requires_funded_account
 
 pytestmark = [pytest.mark.live, requires_funded_account]
 
-# Shared with the rubix-sdk-ts live tests, so the FT is minted only once per account
-FT_NAME = "TSSDKFT"
+FT_SUPPLY = 100
 
 
-def has_ft(balances, name: str) -> bool:
-    return any(balance.get("name") == name for balance in balances or [])
+# Based on examples/ft_token_transfer.py. The tests depend on each other and run in order,
+# sharing what they create through `state`.
+@pytest.fixture(scope="module")
+def state() -> dict:
+    return {}
 
 
-# Based on examples/ft_token_transfer.py
-def test_creates_an_ft_once_and_transfers_it(client, funded_signer, receiver_did):
-    rubix_querier = Querier(client)
+def ft_count(balances, name: str, creator: str) -> int:
+    return sum(
+        balance.get("count", 0)
+        for balance in balances or []
+        if balance.get("name") == name and balance.get("creator") == creator
+    )
 
-    # Mint the FT only if the funded account has run out of it, to avoid locking RBT on every run
-    if not has_ft(rubix_querier.get_ft_balances(funded_signer.did), FT_NAME):
-        create_response = funded_signer.create_ft(name=FT_NAME, supply=10, rbt_lock_amount=1)
-        assert create_response["status"] is True, f"FT Creation Failed!: {create_response.get('message', '')}"
+
+def test_creates_an_ft(client, funded_signer, state):
+    # A new FT on every run, so that minting is always exercised. Each mint locks 1 RBT.
+    ft_name = f"PYFT{int(time.time())}"
+
+    response = funded_signer.create_ft(name=ft_name, supply=FT_SUPPLY, rbt_lock_amount=1)
+
+    assert response["status"] is True, f"FT Creation Failed!: {response.get('message', '')}"
+    state["ft_name"] = ft_name
+
+    balances = Querier(client).get_ft_balances(funded_signer.did)
+    assert ft_count(balances, ft_name, funded_signer.did) == FT_SUPPLY
+
+
+def test_transfers_the_ft(client, funded_signer, receiver_did, state):
+    if "ft_name" not in state:
+        pytest.skip("the FT was not created")
+    ft_name = state["ft_name"]
 
     response = funded_signer.send_ft(
         receiver_did=receiver_did,
-        ft_name=FT_NAME,
+        ft_name=ft_name,
         ft_count=1,
         ft_creator_did=funded_signer.did,
         comment="Test FT Transfer",
@@ -33,4 +54,6 @@ def test_creates_an_ft_once_and_transfers_it(client, funded_signer, receiver_did
 
     assert response["status"] is True, f"FT Transfer Failed!: {response.get('message', '')}"
 
-    assert has_ft(rubix_querier.get_ft_balances(receiver_did), FT_NAME)
+    rubix_querier = Querier(client)
+    assert ft_count(rubix_querier.get_ft_balances(receiver_did), ft_name, funded_signer.did) == 1
+    assert ft_count(rubix_querier.get_ft_balances(funded_signer.did), ft_name, funded_signer.did) == FT_SUPPLY - 1
