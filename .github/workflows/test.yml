@@ -30,6 +30,7 @@ jobs:
           pip install pytest pytest-cov
           pip install -e .
 
+      # Live tests (marked `live`) call a Rubix node, and are for local testing only
       - name: Run tests
         run: |
-          pytest tests/
+          pytest tests/ -m "not live"
